@@ -31,17 +31,24 @@ class Store:
         return sqlite3.connect(self.path, timeout=10)
 
     @contextmanager
-    def edit(self, module):
+    def edit(self, *modules):
+        """Hold one write transaction over one or more modules.
+
+        A physical device handover touches both ``monitoring_handover`` and
+        ``tracking_device``; writing them under the same ``BEGIN IMMEDIATE``
+        keeps ownership decisions atomic.
+        """
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            records = {module: self.read(db, module) for module in modules}
+            token = self.active.set((db, records))
             try:
-                yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                yield records
+                for module, rows in records.items():
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(rows, ensure_ascii=False), module),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -58,8 +65,10 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, records = active
+            if module in records:
+                return records[module]
+            return self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

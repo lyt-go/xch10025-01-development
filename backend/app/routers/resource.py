@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
 from app.services import service_for
+from app.services.base import ACTION_CONTEXT
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
@@ -94,5 +95,9 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    token = ACTION_CONTEXT.set({"监测组": (payload.group or "").strip()})
+    try:
+        entry, message = service.run_action(entry_id, payload.action.strip())
+    finally:
+        ACTION_CONTEXT.reset(token)
     return ActionResult(ok=entry is not None, message=message, entry=entry)

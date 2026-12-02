@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.base import BaseModuleService
+from app.services.base import BaseModuleService, action_context
+from app.services.monitoring_handover import deployment_gate
 from app.store import store
 
 
@@ -33,6 +34,12 @@ class TrackingDeviceService(BaseModuleService):
         dev_code = str(entry.get("设备编号", ""))
 
         if action == "确认部署":
+            # 有监测移交安排的设备，只允许实际接走并已回传签收的一方部署。
+            allowed, gate_message = deployment_gate(
+                entry, str(action_context().get("监测组") or "") or None
+            )
+            if not allowed:
+                return None, gate_message
             if not entry.get("部署日期"):
                 return None, "请先填写部署日期再确认部署"
             # 验证佩戴对象物种状态

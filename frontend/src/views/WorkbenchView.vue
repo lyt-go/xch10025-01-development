@@ -94,6 +94,15 @@
             >
               {{ action }}
             </button>
+            <button
+              v-if="meta.key === 'species_register'"
+              class="link"
+              type="button"
+              :data-testid="`handover-open-${row.id}`"
+              @click="toggleHandover(row)"
+            >
+              监测移交
+            </button>
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -144,6 +153,9 @@
       <button class="btn" @click="expandedRow = null">关闭</button>
     </div>
 
+    <!-- 物种登记：监测移交影响视图 -->
+    <HandoverPanel v-if="meta.key === 'species_register' && handoverRow" :species-id="Number(handoverRow.id)" />
+
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
@@ -152,7 +164,11 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
+
+import type { EntryRow } from '@/data/types'
 import { availableRoles, useWorkbench } from '@/composables/useWorkbench'
+import HandoverPanel from '@/views/HandoverPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const {
@@ -160,8 +176,15 @@ const {
   createValues, createWarnings, expandedRow, currentRole, canCreate, crossRefs,
   stats, statusSummary, getRowRefs, toggleRowRefs, getAvailableActions,
   isWarnAction, isActionDisabled, onFieldChange, resetFilters, exportRows,
-  openCreate, submitCreate, runAction,
+  openCreate, submitCreate, runAction, reload,
 } = useWorkbench(() => props.moduleKey)
+
+// 物种登记行 → 监测移交影响视图（跨两组的设备影响清单）。
+const handoverRow = ref<EntryRow | null>(null)
+
+function toggleHandover(row: EntryRow) {
+  handoverRow.value = handoverRow.value?.id === row.id ? null : row
+}
 </script>
 
 <style scoped>

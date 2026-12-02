@@ -38,10 +38,109 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  group?: string,
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify(group ? { action, group } : { action }),
+  })
+  return await response.json()
+}
+
+export type HandoverDevice = {
+  record_id: number
+  '设备编号': string
+  '设备类型': string
+  '佩戴对象': string
+  '设备状态': string
+  '交接状态': string
+  监测组: string
+  原安排监测组: string
+  claimable: boolean
+  verify_required: boolean
+  held_by: string
+  receipt_no: string
+  deployable: boolean
+  deployment_token: string
+  reason: string
+  receipt: HandoverReceipt | null
+  attempts: HandoverReceipt[]
+}
+
+export type HandoverReceipt = {
+  id: number
+  status: string
+  '移交单号': string
+  '物种名称': string
+  监测组: string
+  '设备编号': string
+  '设备记录ID': number
+  '验收单号': string
+  '接收人': string
+  '验收人': string
+  '验收时间': string
+  '办理渠道': string
+  交接状态: string
+  '结果说明': string
+  [field: string]: string | number | boolean | null
+}
+
+export type HandoverGroup = {
+  group: string
+  planned_devices: HandoverDevice[]
+  claimable_devices: HandoverDevice[]
+  held_devices: HandoverDevice[]
+  deployable_devices: HandoverDevice[]
+  receipts: HandoverReceipt[]
+}
+
+export type HandoverImpact = {
+  species: EntryRow
+  deployment_check: {
+    species_name: string
+    registered: boolean
+    deployed_devices: { record_id: number; '设备编号': string; '佩戴对象': string; '状态': string }[]
+    pending_handover: { record_id: number; '设备编号': string; 监测组: string; 状态: string }[]
+    summary: string
+  }
+  groups: HandoverGroup[]
+  receipts: HandoverReceipt[]
+  handover_summary: {
+    '设备编号': string
+    record_id: number
+    holder: string
+    status: string
+    receipt_no: string
+    signed: boolean
+    other_group: string
+    other_group_next_device: string
+    other_group_next_record_id: number | null
+    other_group_next_action: string
+  }[]
+  excluded_same_code: { record_id: number; '设备编号': string; '物种名称': string; '佩戴对象': string; reason: string }[]
+}
+
+export async function loadHandoverImpact(speciesId: number): Promise<HandoverImpact> {
+  const response = await request(`/api/species_register/${speciesId}/handover-impact`)
+  if (!response.ok) throw new Error('监测移交视图读取失败')
+  return await response.json()
+}
+
+export async function runHandoverAction(
+  speciesId: number,
+  action: string,
+  payload: {
+    group: string
+    device_id?: number
+    device_code?: string
+    form_no?: string
+    receipt_no?: string
+    actor?: string
+  },
+): Promise<{ ok: boolean; message: string; receipt: HandoverReceipt | null }> {
+  const response = await request(`/api/species_register/${speciesId}/handover-actions`, {
+    method: 'POST',
+    body: JSON.stringify({ action, ...payload }),
   })
   return await response.json()
 }

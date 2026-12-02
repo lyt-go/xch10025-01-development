@@ -1,9 +1,20 @@
 """模块服务基类：共享查询、登记、动作和统计骨架；支持跨模块数据验证。"""
 from __future__ import annotations
 
+from contextvars import ContextVar
 from typing import Any
 
 from app.store import store
+
+# 通用动作请求可携带的办理上下文（如监测组），供领域服务读取；
+# 用 ContextVar 而不是实例属性，避免并发请求互相串组。
+ACTION_CONTEXT: ContextVar[dict[str, Any]] = ContextVar(
+    "workbench_action_context", default={}
+)
+
+
+def action_context() -> dict[str, Any]:
+    return ACTION_CONTEXT.get()
 
 
 class BaseModuleService:

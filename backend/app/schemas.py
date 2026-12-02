@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 设备部署确认等动作可携带监测组身份，用于核对实际接走的一方。
+    group: str | None = None
